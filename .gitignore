@@ -9,6 +9,7 @@ UserSettings/
 
 # IDE and OS noise
 .DS_Store
+.github-auth/
 .idea/
 .vscode/
 *.csproj
