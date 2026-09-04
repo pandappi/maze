@@ -1,18 +1,22 @@
 # 진행 상황
 
-- 현재 단계: M0 시작, Unity 프로젝트 뼈대와 로컬 프로토타입 스크립트 작성
+- 현재 단계: M0 진행 중, Unity Hub와 Unity Editor 설치 완료, Unity 라이선스 활성화 대기
 - 완료한 기능:
   - 작업 폴더 상태 확인
   - GitHub 원격 레포가 비어 있는 것으로 확인
-  - Unity가 없는 환경에서도 열 수 있는 기본 폴더 구조 작성
+  - Unity Hub 3.21.1 설치
+  - Unity Editor 6000.3.23f1 Apple Silicon 설치
+  - Unity에서 열 수 있는 기본 폴더 구조 작성
   - `Tools > Maze Party > Create Prototype Scene` 에디터 메뉴 스크립트 작성
   - 로컬 1인 이동, 제자리 공중 발사, 블랙홀 이동 감각 확인용 스크립트 작성
 - 실제 실행한 검증:
   - 작업 폴더에는 `MAZE_PARTY_CODEX_SPEC.md`만 있었음
-  - `/Applications` 기준 Unity Hub와 Unity Editor를 찾지 못함
+  - Unity Hub 실행 확인
+  - Unity Editor 6000.3.23f1 설치 및 버전 확인
+  - Unity 프로젝트 배치 모드 열기 시도
   - GitHub 원격 레포 조회 가능, 현재 원격 ref 없음
 - 아직 실행하지 못한 검증:
-  - Unity 에디터 열기
+  - Unity 라이선스 활성화
   - 패키지 복원
   - C# 컴파일
   - 씬 생성 메뉴 실행
@@ -23,9 +27,10 @@
   - 첫 구현은 로컬 1인: Unity 설치 전에도 구조를 준비하고, 초보자가 기능 감각을 빨리 확인하기 위함
   - 기본 GameObject와 MonoBehaviour: Unity 초보자에게 가장 설명하기 쉬운 구조
 - 알려진 문제:
-  - 이 컴퓨터에서 Unity 실행 파일을 찾지 못해 자동 생성과 컴파일을 직접 검증하지 못함
+  - Unity Editor는 설치했지만 라이선스가 활성화되지 않아 프로젝트 첫 열기와 컴파일을 검증하지 못함
   - 패키지 버전은 실제 설치 Unity 패치 버전에서 조정이 필요할 수 있음
 - 다음 작업:
-  - Unity Hub/Editor 설치 후 프로젝트 열기
+  - Unity Hub에서 Unity 계정 로그인 및 Personal 라이선스 활성화
+  - Unity Editor로 프로젝트 열기
   - 씬 생성 메뉴 실행 및 컴파일 오류 수정
   - M1: 2인 이동 기반을 Netcode for GameObjects로 구현
