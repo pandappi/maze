@@ -1,16 +1,14 @@
 using System.Collections;
 using MazeParty.Config;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace MazeParty.Player
 {
     public enum PrototypeActionState
     {
         Grounded,
-        LaunchRise,
-        LaunchObserve,
-        LaunchFall,
-        PortalSink,
+        PortalSink = 4,
         PortalHidden,
         PortalFall,
         LandingRecovery
@@ -28,11 +26,28 @@ namespace MazeParty.Player
         private Coroutine activeRoutine;
         private float protectionEndsAt;
         private Vector3 visualStartLocalPosition;
+        private Quaternion visualStartLocalRotation;
+        private readonly Transform[] flailParts = new Transform[4];
+        private readonly Quaternion[] flailPartStartRotations = new Quaternion[4];
+        private Material portalMaterial;
+        private Material facePanelMaterial;
+        private Material faceLightMaterial;
+        private MazePrototypeSettings RuntimeSettings
+        {
+            get
+            {
+                if (settings == null)
+                {
+                    settings = ScriptableObject.CreateInstance<MazePrototypeSettings>();
+                }
+
+                return settings;
+            }
+        }
 
         public PrototypeActionState State { get; private set; } = PrototypeActionState.Grounded;
         public bool CanMove => State == PrototypeActionState.Grounded;
         public bool IsBusy => State != PrototypeActionState.Grounded;
-
         private void Awake()
         {
             characterController = GetComponent<CharacterController>();
@@ -42,16 +57,20 @@ namespace MazeParty.Player
             }
 
             visualStartLocalPosition = visualPivot.localPosition;
+            visualStartLocalRotation = visualPivot.localRotation;
+            EnsureFlailParts();
         }
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.L))
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null)
             {
-                TryLaunchInPlace();
+                UpdateProtectionVisual();
+                return;
             }
 
-            if (Input.GetKeyDown(KeyCode.B))
+            if (keyboard.bKey.wasPressedThisFrame)
             {
                 TryBlackHoleMove();
             }
@@ -59,19 +78,9 @@ namespace MazeParty.Player
             UpdateProtectionVisual();
         }
 
-        public void TryLaunchInPlace()
-        {
-            if (settings == null || IsBusy || Time.time < protectionEndsAt)
-            {
-                return;
-            }
-
-            StartEffect(LaunchRoutine(transform.position));
-        }
-
         public void TryBlackHoleMove()
         {
-            if (settings == null || IsBusy)
+            if (IsBusy)
             {
                 return;
             }
@@ -95,62 +104,64 @@ namespace MazeParty.Player
             activeRoutine = StartCoroutine(routine);
         }
 
-        private IEnumerator LaunchRoutine(Vector3 groundPosition)
-        {
-            characterController.enabled = false;
-            transform.position = groundPosition;
-
-            yield return AnimateVertical(
-                PrototypeActionState.LaunchRise,
-                0f,
-                settings.launchHeight,
-                settings.launchRiseSeconds,
-                spin: true);
-
-            yield return AnimateVertical(
-                PrototypeActionState.LaunchObserve,
-                settings.launchHeight,
-                settings.launchHeight,
-                settings.launchObserveSeconds,
-                spin: true);
-
-            yield return AnimateVertical(
-                PrototypeActionState.LaunchFall,
-                settings.launchHeight,
-                0f,
-                settings.launchFallSeconds,
-                spin: false);
-
-            yield return FinishLanding();
-        }
-
         private IEnumerator BlackHoleRoutine(Vector3 destination)
         {
             characterController.enabled = false;
+            MazePrototypeSettings activeSettings = RuntimeSettings;
+            GameObject entrancePortal = CreatePortalDisk(transform.position, onGround: true);
 
             yield return AnimateVertical(
                 PrototypeActionState.PortalSink,
                 0f,
                 -1.5f,
-                settings.sinkSeconds,
-                spin: true);
+                activeSettings.sinkSeconds,
+                spin: false);
 
             State = PrototypeActionState.PortalHidden;
             SetVisualActive(false);
-            yield return new WaitForSeconds(settings.hiddenSeconds);
+            yield return new WaitForSeconds(activeSettings.hiddenSeconds);
+            Destroy(entrancePortal);
 
             transform.position = destination;
+            GameObject exitPortal = CreatePortalDisk(destination + Vector3.up * activeSettings.launchHeight, onGround: false);
             SetVisualActive(true);
-            visualPivot.localPosition = visualStartLocalPosition + Vector3.up * settings.portalFallHeight;
+            visualPivot.localPosition = visualStartLocalPosition + Vector3.up * activeSettings.launchHeight;
 
-            yield return AnimateVertical(
+            yield return FreeFallRoutine(
                 PrototypeActionState.PortalFall,
-                settings.portalFallHeight,
-                0f,
-                settings.portalFallSeconds,
-                spin: false);
+                activeSettings.launchHeight,
+                activeSettings.launchGravity,
+                spin: true);
+
+            Destroy(exitPortal);
 
             yield return FinishLanding();
+        }
+
+        private IEnumerator FreeFallRoutine(
+            PrototypeActionState state,
+            float startHeight,
+            float gravity,
+            bool spin)
+        {
+            State = state;
+            float safeGravity = Mathf.Max(0.001f, gravity);
+            float height = Mathf.Max(0f, startHeight);
+            float verticalSpeed = 0f;
+
+            while (height > 0f)
+            {
+                verticalSpeed += safeGravity * Time.deltaTime;
+                height = Mathf.Max(0f, height - verticalSpeed * Time.deltaTime);
+                visualPivot.localPosition = visualStartLocalPosition + Vector3.up * height;
+
+                if (spin)
+                {
+                    PlayAirborneFlail();
+                }
+
+                yield return null;
+            }
         }
 
         private IEnumerator AnimateVertical(
@@ -173,24 +184,236 @@ namespace MazeParty.Player
 
                 visualPivot.localPosition = visualStartLocalPosition + Vector3.up * height;
 
-                if (spin)
+                if (state == PrototypeActionState.PortalSink)
                 {
-                    float degrees = 360f * settings.launchSpinTurns * t;
-                    visualPivot.localRotation = Quaternion.Euler(0f, degrees, 0f);
+                    PlayBlackHoleSinkFlap();
+                }
+                else if (spin)
+                {
+                    PlayAirborneFlail();
                 }
 
                 yield return null;
             }
         }
 
+        private void PlayAirborneFlail()
+        {
+            visualPivot.Rotate(
+                new Vector3(1f, 0.18f, 0.1f).normalized,
+                RuntimeSettings.spinDegreesPerSecond * Time.deltaTime,
+                Space.Self);
+
+            float wave = Time.time * 16f;
+            for (int i = 0; i < flailParts.Length; i++)
+            {
+                Transform part = flailParts[i];
+                if (part == null)
+                {
+                    continue;
+                }
+
+                float swing = Mathf.Sin(wave + i * 1.7f) * 70f;
+                float twist = Mathf.Cos(wave * 0.75f + i) * 35f;
+                float side = i < 2 ? 1f : -1f;
+                part.localRotation = flailPartStartRotations[i] * Quaternion.Euler(swing, twist * side, 0f);
+            }
+        }
+
+        private void PlayBlackHoleSinkFlap()
+        {
+            float flap = Mathf.Sin(Time.time * 22f) * 24f;
+            for (int i = 0; i < flailParts.Length; i++)
+            {
+                Transform part = flailParts[i];
+                if (part == null)
+                {
+                    continue;
+                }
+
+                if (i < 2)
+                {
+                    float side = i == 0 ? -1f : 1f;
+                    part.localRotation = Quaternion.Euler(0f, 0f, side * (150f + flap));
+                }
+                else
+                {
+                    part.localRotation = flailPartStartRotations[i];
+                }
+            }
+        }
+
+        private void EnsureFlailParts()
+        {
+            if (visualPivot == null || flailParts[0] != null)
+            {
+                return;
+            }
+
+            Renderer bodyRenderer = visualPivot.GetComponent<Renderer>();
+            Material bodyMaterial = bodyRenderer != null ? bodyRenderer.sharedMaterial : null;
+            if (bodyRenderer != null)
+            {
+                bodyRenderer.enabled = false;
+            }
+
+            CreateBodyPart("Flat Round Body", PrimitiveType.Cylinder, new Vector3(0f, -0.02f, 0f), new Vector3(0.5f, 0.35f, 0.5f), Quaternion.identity, bodyMaterial);
+            CreateBodyPart("Round Head Dome", PrimitiveType.Sphere, new Vector3(0f, 0.38f, 0f), new Vector3(0.5f, 0.36f, 0.5f), Quaternion.identity, bodyMaterial);
+            flailParts[0] = CreateBodyPart("Left Round Arm", PrimitiveType.Capsule, new Vector3(-0.58f, 0.08f, 0f), new Vector3(0.17f, 0.4f, 0.17f), Quaternion.Euler(0f, 0f, -32f), bodyMaterial);
+            flailParts[1] = CreateBodyPart("Right Round Arm", PrimitiveType.Capsule, new Vector3(0.58f, 0.08f, 0f), new Vector3(0.17f, 0.4f, 0.17f), Quaternion.Euler(0f, 0f, 32f), bodyMaterial);
+            flailParts[2] = CreateBodyPart("Left Leg", PrimitiveType.Capsule, new Vector3(-0.22f, -0.68f, 0f), new Vector3(0.2f, 0.34f, 0.2f), Quaternion.Euler(0f, 0f, 3f), bodyMaterial);
+            flailParts[3] = CreateBodyPart("Right Leg", PrimitiveType.Capsule, new Vector3(0.22f, -0.68f, 0f), new Vector3(0.2f, 0.34f, 0.2f), Quaternion.Euler(0f, 0f, -3f), bodyMaterial);
+            CreateLcdFace();
+
+            for (int i = 0; i < flailParts.Length; i++)
+            {
+                flailPartStartRotations[i] = flailParts[i].localRotation;
+            }
+        }
+
+        private Transform CreateBodyPart(
+            string name,
+            PrimitiveType primitiveType,
+            Vector3 localPosition,
+            Vector3 localScale,
+            Quaternion localRotation,
+            Material material)
+        {
+            GameObject part = GameObject.CreatePrimitive(primitiveType);
+            part.name = name;
+            part.transform.SetParent(visualPivot);
+            part.transform.localPosition = localPosition;
+            part.transform.localRotation = localRotation;
+            part.transform.localScale = localScale;
+
+            Collider collider = part.GetComponent<Collider>();
+            if (collider != null)
+            {
+                Destroy(collider);
+            }
+
+            Renderer renderer = part.GetComponent<Renderer>();
+            if (renderer != null && material != null)
+            {
+                renderer.sharedMaterial = material;
+            }
+
+            return part.transform;
+        }
+
+        private void CreateLcdFace()
+        {
+            CreateBodyPart(
+                "LCD Face Panel",
+                PrimitiveType.Cube,
+                new Vector3(0f, 0.22f, 0.51f),
+                new Vector3(0.48f, 0.26f, 0.035f),
+                Quaternion.identity,
+                GetFacePanelMaterial());
+
+            CreateFacePixel("Left Eye", new Vector3(-0.11f, 0.27f, 0.535f), new Vector3(0.065f, 0.04f, 0.02f));
+            CreateFacePixel("Right Eye", new Vector3(0.11f, 0.27f, 0.535f), new Vector3(0.065f, 0.04f, 0.02f));
+            CreateFacePixel("Smile", new Vector3(0f, 0.17f, 0.535f), new Vector3(0.2f, 0.03f, 0.02f));
+        }
+
+        private void CreateFacePixel(string name, Vector3 localPosition, Vector3 localScale)
+        {
+            CreateBodyPart(
+                name,
+                PrimitiveType.Cube,
+                localPosition,
+                localScale,
+                Quaternion.identity,
+                GetFaceLightMaterial());
+        }
+
+        private Material GetFacePanelMaterial()
+        {
+            if (facePanelMaterial == null)
+            {
+                facePanelMaterial = CreateRuntimeMaterial(new Color(0.02f, 0.035f, 0.04f));
+            }
+
+            return facePanelMaterial;
+        }
+
+        private Material GetFaceLightMaterial()
+        {
+            if (faceLightMaterial == null)
+            {
+                faceLightMaterial = CreateRuntimeMaterial(new Color(0.35f, 1f, 0.85f));
+            }
+
+            return faceLightMaterial;
+        }
+
+        private Material CreateRuntimeMaterial(Color color)
+        {
+            Shader shader = Shader.Find("Standard");
+            if (shader == null)
+            {
+                shader = Shader.Find("Diffuse");
+            }
+
+            Material material = new Material(shader);
+            material.color = color;
+            return material;
+        }
+
+        private GameObject CreatePortalDisk(Vector3 position, bool onGround)
+        {
+            GameObject disk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            disk.name = onGround ? "Black Hole Entrance" : "Black Hole Exit";
+            disk.transform.position = position + (onGround ? Vector3.up * 0.025f : Vector3.zero);
+            disk.transform.localScale = new Vector3(
+                RuntimeSettings.portalDiskRadius,
+                0.025f,
+                RuntimeSettings.portalDiskRadius);
+
+            if (!onGround)
+            {
+                disk.transform.rotation = Quaternion.Euler(180f, 0f, 0f);
+            }
+
+            Collider collider = disk.GetComponent<Collider>();
+            if (collider != null)
+            {
+                Destroy(collider);
+            }
+
+            Renderer renderer = disk.GetComponent<Renderer>();
+            if (renderer != null)
+            {
+                renderer.sharedMaterial = GetPortalMaterial();
+            }
+
+            disk.AddComponent<PrototypePortalDisk>();
+            return disk;
+        }
+
+        private Material GetPortalMaterial()
+        {
+            if (portalMaterial != null)
+            {
+                return portalMaterial;
+            }
+
+            Shader shader = Shader.Find("Standard");
+            portalMaterial = new Material(shader);
+            portalMaterial.color = Color.black;
+            return portalMaterial;
+        }
+
         private IEnumerator FinishLanding()
         {
             visualPivot.localPosition = visualStartLocalPosition;
-            visualPivot.localRotation = Quaternion.identity;
+            visualPivot.localRotation = visualStartLocalRotation;
+            ResetFlailParts();
 
             State = PrototypeActionState.LandingRecovery;
-            protectionEndsAt = Time.time + settings.landingProtectionSeconds;
-            yield return new WaitForSeconds(settings.landingRecoverySeconds);
+            MazePrototypeSettings activeSettings = RuntimeSettings;
+            protectionEndsAt = Time.time + activeSettings.landingProtectionSeconds;
+            yield return new WaitForSeconds(activeSettings.landingRecoverySeconds);
 
             characterController.enabled = true;
             State = PrototypeActionState.Grounded;
@@ -242,6 +465,17 @@ namespace MazeParty.Player
             }
 
             statusRenderer.enabled = Time.time < protectionEndsAt;
+        }
+
+        private void ResetFlailParts()
+        {
+            for (int i = 0; i < flailParts.Length; i++)
+            {
+                if (flailParts[i] != null)
+                {
+                    flailParts[i].localRotation = flailPartStartRotations[i];
+                }
+            }
         }
     }
 }

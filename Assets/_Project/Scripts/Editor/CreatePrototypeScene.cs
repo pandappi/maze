@@ -2,9 +2,11 @@ using System.IO;
 using MazeParty.CameraTools;
 using MazeParty.Config;
 using MazeParty.Player;
+using MazeParty.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace MazeParty.EditorTools
@@ -18,6 +20,8 @@ namespace MazeParty.EditorTools
         public static void Create()
         {
             EnsureFolders();
+            EditorSettings.enterPlayModeOptionsEnabled = false;
+            GraphicsSettings.defaultRenderPipeline = null;
 
             MazePrototypeSettings settings = LoadOrCreateSettings();
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -26,8 +30,23 @@ namespace MazeParty.EditorTools
             CreateLighting();
             CreateMaze();
             Transform[] anchors = CreatePortalAnchors();
-            GameObject player = CreatePlayer(settings, anchors);
+            GameObject player = CreatePlayer(
+                "Local Prototype Player",
+                new Vector3(-9f, 0.1f, 9f),
+                new Color(0.12f, 0.52f, 0.95f),
+                settings,
+                anchors,
+                addController: true);
+            CreatePlayer(
+                "Dummy Target Player",
+                new Vector3(-8.4f, 0.1f, 7f),
+                new Color(0.95f, 0.34f, 0.24f),
+                settings,
+                anchors,
+                addController: false,
+                visualScale: 1.25f);
             CreateCamera(settings, player);
+            CreateDebugHud(player);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
@@ -124,13 +143,31 @@ namespace MazeParty.EditorTools
             return anchors;
         }
 
-        private static GameObject CreatePlayer(MazePrototypeSettings settings, Transform[] anchors)
+        private static GameObject CreatePlayer(
+            string name,
+            Vector3 position,
+            Color color,
+            MazePrototypeSettings settings,
+            Transform[] anchors,
+            bool addController)
         {
-            Material playerMaterial = CreateMaterial("Player_Mat", new Color(0.12f, 0.52f, 0.95f));
+            return CreatePlayer(name, position, color, settings, anchors, addController, visualScale: 1f);
+        }
+
+        private static GameObject CreatePlayer(
+            string name,
+            Vector3 position,
+            Color color,
+            MazePrototypeSettings settings,
+            Transform[] anchors,
+            bool addController,
+            float visualScale)
+        {
+            Material playerMaterial = CreateMaterial($"{name}_Mat", color);
             Material protectionMaterial = CreateMaterial("Protection_Mat", new Color(0.95f, 0.82f, 0.18f));
 
-            GameObject root = new GameObject("Local Prototype Player");
-            root.transform.position = new Vector3(-9f, 0.1f, -9f);
+            GameObject root = new GameObject(name);
+            root.transform.position = position;
 
             CharacterController controller = root.AddComponent<CharacterController>();
             controller.height = 1.8f;
@@ -141,7 +178,7 @@ namespace MazeParty.EditorTools
             visual.name = "Visual Pivot";
             visual.transform.SetParent(root.transform);
             visual.transform.localPosition = new Vector3(0f, 0.9f, 0f);
-            visual.transform.localScale = new Vector3(0.8f, 0.9f, 0.8f);
+            visual.transform.localScale = new Vector3(0.8f, 0.9f, 0.8f) * visualScale;
             Object.DestroyImmediate(visual.GetComponent<Collider>());
             visual.GetComponent<Renderer>().sharedMaterial = playerMaterial;
 
@@ -155,13 +192,16 @@ namespace MazeParty.EditorTools
             ringRenderer.sharedMaterial = protectionMaterial;
             ringRenderer.enabled = false;
 
-            PrototypePlayerController movement = root.AddComponent<PrototypePlayerController>();
+            PrototypePlayerController movement = addController ? root.AddComponent<PrototypePlayerController>() : null;
             PrototypePlayerEffects effects = root.AddComponent<PrototypePlayerEffects>();
 
-            SerializedObject movementObject = new SerializedObject(movement);
-            movementObject.FindProperty("settings").objectReferenceValue = settings;
-            movementObject.FindProperty("visualPivot").objectReferenceValue = visual.transform;
-            movementObject.ApplyModifiedPropertiesWithoutUndo();
+            if (movement != null)
+            {
+                SerializedObject movementObject = new SerializedObject(movement);
+                movementObject.FindProperty("settings").objectReferenceValue = settings;
+                movementObject.FindProperty("visualPivot").objectReferenceValue = visual.transform;
+                movementObject.ApplyModifiedPropertiesWithoutUndo();
+            }
 
             SerializedObject effectObject = new SerializedObject(effects);
             effectObject.FindProperty("settings").objectReferenceValue = settings;
@@ -184,6 +224,7 @@ namespace MazeParty.EditorTools
             Camera camera = cameraObject.AddComponent<Camera>();
             camera.tag = "MainCamera";
             camera.fieldOfView = 60f;
+            camera.nearClipPlane = 0.05f;
             cameraObject.AddComponent<AudioListener>();
 
             PrototypeCameraController controller = cameraObject.AddComponent<PrototypeCameraController>();
@@ -193,16 +234,35 @@ namespace MazeParty.EditorTools
             serializedObject.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        private static void CreateDebugHud(GameObject player)
+        {
+            GameObject hudObject = new GameObject("Prototype Debug HUD");
+            PrototypeDebugHud hud = hudObject.AddComponent<PrototypeDebugHud>();
+            SerializedObject serializedObject = new SerializedObject(hud);
+            serializedObject.FindProperty("playerEffects").objectReferenceValue = player.GetComponent<PrototypePlayerEffects>();
+            serializedObject.FindProperty("playerController").objectReferenceValue = player.GetComponent<PrototypePlayerController>();
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         private static Material CreateMaterial(string name, Color color)
         {
             string path = $"Assets/_Project/Materials/{name}.mat";
+            Shader shader = Shader.Find("Standard");
+            if (shader == null)
+            {
+                shader = Shader.Find("Diffuse");
+            }
+
             Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material != null)
             {
+                material.shader = shader;
+                material.color = color;
+                EditorUtility.SetDirty(material);
                 return material;
             }
 
-            material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            material = new Material(shader);
             material.color = color;
             AssetDatabase.CreateAsset(material, path);
             return material;

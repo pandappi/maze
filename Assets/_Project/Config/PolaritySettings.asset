@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c892cccc81464689a8d9eaa439702e19, type: 3}
+  m_Name: PolaritySettings
+  m_EditorClassIdentifier:
+  walkSpeed: 5
+  sprintSpeed: 7
+  groundAcceleration: 32
+  airAcceleration: 4
+  jumpHeight: 0.8
+  cameraSensitivity: 0.16
+  horizontalSpeedLimit: 15
+  upwardSpeedLimit: 12
+  hitProtection: 1.5
+  landingRecovery: 0.3
+  ammoCapacity: 5
+  ammoRecharge: 3
+  fireInterval: 0.4
+  shotSpeed: 20
+  shotGravity: 9.81
+  shotRadius: 0.12
+  shotLifetime: 4
+  activeFieldsPerPlayer: 4
+  fieldRadius: 2.5
+  fieldLifetime: 4
+  fieldOpacity: 0.12
+  repulsion: 17
+  groundRepulsionLift: 7
+  selfLaunchStepRadius: 0.9
+  selfLaunchSpeedMultiplier: 1.5
+  selfLaunchLift: 10
+  attraction: 8
+  attractionCoast: 0.24
+  keyRepulsion: 12
+  keyAttraction: 3
+  slowdown: 0.35
+  slowdownDuration: 0.8
+  firstExplore: 20
+  nextExplore: 15
+  announcement: 5
+  roundDuration: 600
+  keyDuration: 75
+  lastKeyDuration: 60
+  keyPickupRadius: 0.8
+  exitRadius: 1.9
+  keyPickupProtection: 0.75
+  keyDropLock: 0.5
+  keyImpulseMultiplier: 1.3
+  stationCooldown: 20

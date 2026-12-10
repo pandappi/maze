@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a8b6b93ac12f4200bc87101ae93d321, type: 3}
+  m_Name: MazePrototypeSettings
+  m_EditorClassIdentifier: Assembly-CSharp::MazeParty.Config.MazePrototypeSettings
+  moveSpeed: 4.5
+  sprintMultiplier: 1.25
+  turnSpeed: 720
+  gravity: -24
+  launchHeight: 12
+  launchGravity: 24
+  landingRecoverySeconds: 0.1
+  spinDegreesPerSecond: 900
+  landingProtectionSeconds: 1.2
+  sinkSeconds: 0.6
+  hiddenSeconds: 0.2
+  portalDiskRadius: 1.1
+  portalSpinDegreesPerSecond: 180
+  followDistance: 5.6
+  followHeight: 0.85
+  aerialHeight: 24
+  aerialBackDistance: 4
+  cameraSmoothSeconds: 0.12
+  mouseSensitivity: 0.55
+  minCameraPitch: -58
+  maxCameraPitch: 8
+  cameraCollisionRadius: 0.28
+  cameraCollisionPadding: 0.18

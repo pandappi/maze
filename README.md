@@ -1,22 +1,22 @@
-# Maze Party Prototype
+# POLARITY MAZE
 
-Unity로 만드는 3D 미로 파티게임 프로토타입입니다.
+같은 극을 쏘면 밀리고 반대 극을 쏘면 당기는 힘을 이용해, 미로에서 열쇠를 빼앗고 탈출하는 Unity 프로토타입입니다.
 
-현재 목표는 완성 게임이 아니라, 미로 안에서 움직이고 제자리 공중 발사, 공중 시야, 착지 효과, 블랙홀 이동의 감각을 빠르게 확인하는 것입니다.
+## POLARITY MAZE 기획 및 작업 순서
 
-## 현재 상태
-
-- 기획 명세: `MAZE_PARTY_CODEX_SPEC.md`
-- 진행 기록: `docs/PROGRESS.md`
-- 실행 안내: `docs/SETUP.md`
-- 테스트 기록: `docs/TEST_RESULTS.md`
-- Unity 에디터에서 실행할 수 있는 초기 C# 스크립트와 씬 생성 도구가 추가되어 있습니다.
+- [최신 기획안](docs/POLARITY_MAZE_PROTOTYPE_SPEC.md)
+- [Phase 진행 현황과 새 씬 실행 방법](docs/POLARITY_PROGRESS.md)
 
 ## 빠른 시작
 
-1. Unity Hub에서 Unity 6.3 LTS 계열 에디터를 설치합니다.
-2. 이 폴더를 Unity 프로젝트로 엽니다.
-3. Unity 상단 메뉴에서 `Tools > Maze Party > Create Prototype Scene`을 실행합니다.
-4. 생성된 `Assets/_Project/Scenes/Playground.unity` 씬을 열고 Play를 누릅니다.
+1. Unity에서 프로젝트를 열고 상단 메뉴의 **Tools → Polarity Maze → Open Polarity Lab**을 누릅니다.
+2. **▶ Play → Game**에서 탐험대 로비가 열립니다. 토끼·곰·호랑이 중 하나를 고른 뒤 **훈련장 입장**을 누릅니다.
+3. 앞쪽 바닥 화살표에 내 극을 쏘고(**N은 왼쪽 클릭, S는 오른쪽 클릭**) **W**로 노란 원을 밟아 난간을 넘으세요. 건너편 열쇠를 주워 **EXIT**에서 **E**를 누르면 탈출합니다. **F**는 발밑 발사 연습, **F3**은 진단 정보입니다.
 
-자세한 내용은 `docs/SETUP.md`를 봐주세요.
+## 기존 Maze Party 테스트 씬
+
+- 이전 기획 명세: `MAZE_PARTY_CODEX_SPEC.md`
+- 진행 기록: `docs/PROGRESS.md`
+- 실행 안내: `docs/SETUP.md`
+- 테스트 기록: `docs/TEST_RESULTS.md`
+- 이전 씬은 `Assets/_Project/Scenes/Playground.unity`입니다.

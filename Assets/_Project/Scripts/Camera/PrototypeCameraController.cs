@@ -1,6 +1,7 @@
 using MazeParty.Config;
 using MazeParty.Player;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace MazeParty.CameraTools
 {
@@ -10,42 +11,96 @@ namespace MazeParty.CameraTools
         [SerializeField] private PrototypePlayerController target;
 
         private Vector3 velocity;
+        private float yaw = 0f;
+        private float pitch = -10f;
+        private MazePrototypeSettings RuntimeSettings
+        {
+            get
+            {
+                if (settings == null)
+                {
+                    settings = ScriptableObject.CreateInstance<MazePrototypeSettings>();
+                }
+
+                return settings;
+            }
+        }
 
         private void LateUpdate()
         {
-            if (settings == null || target == null)
+            if (target == null)
             {
                 return;
             }
 
-            Vector3 desiredPosition = GetDesiredPosition();
+            MazePrototypeSettings activeSettings = RuntimeSettings;
+            UpdateRotationInput(activeSettings);
+
+            Vector3 focusPosition = target.VisualPivot.position + Vector3.up * 0.8f;
+            Vector3 desiredPosition = GetDesiredPosition(focusPosition);
+            desiredPosition = ResolveCameraObstruction(focusPosition, desiredPosition);
             transform.position = Vector3.SmoothDamp(
                 transform.position,
                 desiredPosition,
                 ref velocity,
-                settings.cameraSmoothSeconds);
+                activeSettings.cameraSmoothSeconds);
 
-            transform.LookAt(target.VisualPivot.position + Vector3.up * 0.8f);
+            transform.LookAt(focusPosition);
         }
 
-        private Vector3 GetDesiredPosition()
+        private void UpdateRotationInput(MazePrototypeSettings activeSettings)
         {
-            PrototypePlayerEffects effects = target.GetComponent<PrototypePlayerEffects>();
-            bool aerial = effects != null
-                && (effects.State == PrototypeActionState.LaunchRise
-                    || effects.State == PrototypeActionState.LaunchObserve
-                    || effects.State == PrototypeActionState.LaunchFall);
-
-            if (aerial)
+            Mouse mouse = Mouse.current;
+            if (mouse == null || !mouse.rightButton.isPressed)
             {
-                return target.transform.position
-                    + Vector3.up * settings.aerialHeight
-                    + Vector3.back * settings.aerialBackDistance;
+                return;
             }
 
-            return target.transform.position
-                - target.transform.forward * settings.followDistance
-                + Vector3.up * settings.followHeight;
+            Vector2 delta = mouse.delta.ReadValue();
+            yaw += delta.x * activeSettings.mouseSensitivity;
+            pitch -= delta.y * activeSettings.mouseSensitivity;
+            pitch = Mathf.Clamp(pitch, activeSettings.minCameraPitch, activeSettings.maxCameraPitch);
+        }
+
+        private Vector3 GetDesiredPosition(Vector3 focusPosition)
+        {
+            Quaternion orbit = Quaternion.Euler(pitch, yaw, 0f);
+            Vector3 offset = orbit * new Vector3(0f, 0f, -RuntimeSettings.followDistance);
+            offset.y += RuntimeSettings.followHeight;
+            return focusPosition + offset;
+        }
+
+        private Vector3 ResolveCameraObstruction(Vector3 focusPosition, Vector3 desiredPosition)
+        {
+            Vector3 toCamera = desiredPosition - focusPosition;
+            float distance = toCamera.magnitude;
+            if (distance <= 0.001f)
+            {
+                return desiredPosition;
+            }
+
+            Vector3 direction = toCamera / distance;
+            float radius = RuntimeSettings.cameraCollisionRadius;
+            RaycastHit[] hits = Physics.SphereCastAll(
+                focusPosition,
+                radius,
+                direction,
+                distance,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (RaycastHit hit in hits)
+            {
+                if (hit.collider != null && hit.collider.transform.IsChildOf(target.transform))
+                {
+                    continue;
+                }
+
+                return focusPosition + direction * Mathf.Max(0.4f, hit.distance - RuntimeSettings.cameraCollisionPadding);
+            }
+
+            return desiredPosition;
         }
     }
 }
